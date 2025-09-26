@@ -1,0 +1,108 @@
+import pygame
+import random
+import RPi.GPIO as GPIO
+import time
+
+
+pygame.init()
+
+
+WIDTH, HEIGHT = 800, 600
+screen = pygame.display.set_mode((WIDTH, HEIGHT))
+pygame.display.set_caption("Bird Shooting Game")
+
+
+WHITE = (255, 255, 255)
+RED = (255, 0, 0)
+BLUE = (0, 0, 255)
+BLACK = (0, 0, 0)
+YELLOW = (255, 255, 0)
+
+
+bird_width, bird_height = 50, 50
+bird_speed = 3
+num_birds = 5
+
+
+bullet_width, bullet_height = 10, 5
+bullet_speed = 7
+
+birds = []
+for _ in range(num_birds):
+    x = random.randint(WIDTH, WIDTH + 500)
+    y = random.randint(50, HEIGHT - 100)
+    rect = pygame.Rect(x, y, bird_width, bird_height)
+    birds.append(rect)
+
+
+bullets = []
+
+
+score = 0
+font = pygame.font.SysFont(None, 36)
+
+
+TOUCH_PIN = 17
+GPIO.setmode(GPIO.BCM)
+GPIO.setup(TOUCH_PIN, GPIO.IN)
+
+
+running = True
+clock = pygame.time.Clock()
+
+while running:
+    screen.fill(WHITE)
+
+    # Event handling
+    for event in pygame.event.get():
+        if event.type == pygame.QUIT:
+            running = False
+
+    
+    if GPIO.input(TOUCH_PIN):
+        # Create a bullet at the bottom center
+        bullet = pygame.Rect(WIDTH//2 - bullet_width//2, HEIGHT - 50, bullet_width, bullet_height)
+        bullets.append(bullet)
+        time.sleep(0.2)  # Debounce
+
+    
+    for bullet in bullets[:]:
+        bullet.y -= bullet_speed
+        if bullet.y < 0:
+            bullets.remove(bullet)
+
+   
+    for bird in birds:
+        bird.x -= bird_speed
+        if bird.x < -bird_width:
+            bird.x = random.randint(WIDTH, WIDTH + 500)
+            bird.y = random.randint(50, HEIGHT - 100)
+
+    for bullet in bullets[:]:
+        for bird in birds:
+            if bullet.colliderect(bird):
+                score += 1
+                bullets.remove(bullet)
+                bird.x = random.randint(WIDTH, WIDTH + 500)
+                bird.y = random.randint(50, HEIGHT - 100)
+                break
+
+  
+    for bird in birds:
+        pygame.draw.ellipse(screen, BLUE, bird)
+
+    
+    for bullet in bullets:
+        pygame.draw.rect(screen, YELLOW, bullet)
+
+    pygame.draw.rect(screen, RED, (WIDTH//2 - 25, HEIGHT - 50, 50, 50))
+
+  
+    score_text = font.render(f"Score: {score}", True, BLACK)
+    screen.blit(score_text, (10, 10))
+
+    pygame.display.flip()
+    clock.tick(60)  # 60 FPS
+
+GPIO.cleanup()
+pygame.quit()
